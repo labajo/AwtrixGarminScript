@@ -12,6 +12,7 @@
 # @config  heart      bool   "HeartRate page" default=true help="Knob page: Heart rate" group="Pages"
 # @config  hold       number "After turning"  default=20 min=5 max=120 unit=s help="Knob mode: after the last turn the app stays this long, then the rotation moves on" group="Pages"
 
+import json
 import math
 import string
 
@@ -31,6 +32,7 @@ class AwtrixGarmin
   # Garmin integration
 
   var access_token
+  var val_steps, val_kcal, val_hr_min, val_hr_max
 
   def init()
     # 1. Read user configuration
@@ -475,6 +477,87 @@ class AwtrixGarmin
     )
   end
 
+  def on_daily_summaries(body, status)
+    if body == nil || status != 200
+      self.err_msg = "Cannot get daily data"
+      return
+    end
+    var data = json.load(body)
+    if !isinstance(data, map) || !parsed.contains("data")
+      self.err_msg = "Malformed daily data"
+      return 
+    end
+
+    var list = parsed["data"]
+    if !isinstance(list, list) || size(list) == 0
+      self.err_msg = "Empty daily data"
+      return
+    end
+
+    var d = list[0]
+    self.set_steps(d)
+    self.set_calories(d)
+    self.set_heart_rates(d)
+
+    # Clear any previous error if everything succeeded
+    self.err_msg = nil
+   
+  end
+
+  # 1. Extract Steps (movement -> steps -> value)
+  def set_steps(d)
+    if d.contains("movement") && isinstance(d["movement"], map)
+      var mov = d["movement"]
+      if mov.contains("steps") && isinstance(mov["steps"], map)
+        var v = mov["steps"].find("value")
+        if v != nil self.val_steps = int(v) end
+      end
+    end
+  end
+
+  # 2. Extract Calories (calories -> burnedTotal)
+  def set_calories(d)
+    if d.contains("calories") && isinstance(d["calories"], map)
+      var v = d["calories"].find("burnedTotal")
+      if v != nil self.val_kcal = int(v) end
+    end
+  end
+
+  # 3. Extract Heart Rate (heartRate -> minValue & maxValue)
+  def set_heart_rates(d)
+    if d.contains("heartRate") && isinstance(d["heartRate"], map)
+      var hr = d["heartRate"]
+      var vmin = hr.find("minValue")
+      var vmax = hr.find("maxValue")
+      if vmin != nil self.val_hr_min = int(vmin) end
+      if vmax != nil self.val_hr_max = int(vmax) end
+    end
+  end
+
+  def fetch_garmin_daily_summaries()
+    if self.access_token == ""
+      self.err_msg = "No Access Token found"
+      return
+    end
+
+    var today = string.format("%04d-%02d-%02d", year(), month(), day())
+    var url = "https://personal.connectapi.garmin.com/usersummary-service/v2/dailysummaries" +
+              "?startDate=" + today + "&endDate=" + today
+
+    http.get(url,
+      / body, status -> self.on_daily_summaries(body, status),
+      {"headers": {"Authorization": f"Bearer {self.access_token}"}}
+    )
+  end
+
+  def fmt_num(n)
+    if n == nil return "--" end
+    var s = str(n)
+    if size(s) <= 3 return s end
+    return s[0 .. size(s) - 4] + "." + s[size(s) - 3 ..]
+  end
+
+
   # ---------- Lifecycle and page navigation ----------
   def loop()
     # Fetch Garmin API data here using self.api_key (runs in background even during skipped cycles)
@@ -585,7 +668,7 @@ class AwtrixGarmin
     self.sicon(t)
     self.out(0, oy, clamp(t / 0.4, 0, 1))
     text(18, 6 + oy, "STEPS", 0xA8C8FF)
-    text(18, 14 + oy, "8,432", 0xFFFFFF)
+    text(18, 14 + oy, self.fmt_num(self.val_steps), 0xFFFFFF)
   end
 
   # 2: Calories
@@ -593,7 +676,7 @@ class AwtrixGarmin
     self.ficon(t)
     self.out(0, oy, clamp(t / 0.4, 0, 1))
     text(18, 6 + oy, "KCAL", 0xF87E27)
-    text(18, 14 + oy, "540", 0xFFFFFF)
+    text(18, 14 + oy, self.val_kcal != nil ? str(self.val_kcal) : "--", 0xFFFFFF)
   end
 
   # 3: Heart Rate
@@ -602,11 +685,11 @@ class AwtrixGarmin
     self.out(0, oy, clamp(t / 0.4, 0, 1))
     # Column 1: Min (x = 18)
     text(18, 6 + oy, "MIN", 0x5AA0F0)
-    text(18, 14 + oy, "52", 0xFFFFFF)
+    text(18, 14 + oy, self.val_hr_min != nil ? str(self.val_hr_min) : "--", 0xFFFFFF)
 
     # Column 2: Max (x = 36)
     text(36, 6 + oy, "MAX", 0xCF3927)
-    text(36, 14 + oy, "148", 0xFFFFFF)
+    text(36, 14 + oy, self.val_hr_max != nil ? str(self.val_hr_max), 0xFFFFFF)
   end
 
   def page(k, oy, t)
