@@ -16,13 +16,13 @@ import math
 
 class AwtrixGarmin
   # Settings
-  var api_key, auto, psec, hold
+  var api_key, auto, psec, hold, skip_cycles
   
   # Graphics and 16x16 frame buffer
   var fb, L
   
   # Page control, timers, and transitions
-  var pages, pi, pp, ps, tp, ts, tid, atid
+  var pages, pi, pp, ps, tp, ts, tid, atid, cycle_count
 
   def init()
     # 1. Read user configuration
@@ -30,9 +30,12 @@ class AwtrixGarmin
     self.auto = store.get("mode", "knob") == "auto"
     self.psec = int(store.get("psec", 6)) * 1000
     self.hold = int(store.get("hold", 20))
+    self.skip_cycles = int(store.get("skipCycles", 0))
     
     self.tid = nil
     self.atid = nil
+    # Initialized to skip_cycles so the app shows up immediately on the first cycle after boot
+    self.cycle_count = self.skip_cycles
 
     # 2. 16x16 frame buffer for icons
     self.fb = []
@@ -160,7 +163,20 @@ class AwtrixGarmin
 
   # ---------- Lifecycle and page navigation ----------
   def loop()
-    # Fetch Garmin API data here using self.api_key
+    # Fetch Garmin API data here using self.api_key (runs in background even during skipped cycles)
+  end
+
+  # AWTRIX NG calls this before opening the app; returning false skips it cleanly with zero black screen
+  def should_show()
+    if self.skip_cycles <= 0 return true end
+
+    if self.cycle_count < self.skip_cycles
+      self.cycle_count += 1
+      return false
+    end
+
+    self.cycle_count = 0
+    return true
   end
 
   def duration()
