@@ -530,8 +530,13 @@ class AwtrixGarmin
   def hview(oy, t)
     self.hicon(t)
     self.out(0, oy, clamp(t / 0.4, 0, 1))
-    text(18, 6 + oy, "BPM", 0xCF3927)
-    text(18, 14 + oy, "68", 0xFFFFFF)
+    # Column 1: Min (x = 18)
+    text(18, 6 + oy, "MIN", 0x5AA0F0)
+    text(18, 14 + oy, "52", 0xFFFFFF)
+
+    # Column 2: Max (x = 36)
+    text(36, 6 + oy, "MAX", 0xCF3927)
+    text(36, 14 + oy, "148", 0xFFFFFF)
   end
 
   def page(k, oy, t)
