@@ -1,0 +1,298 @@
+# @name Garmin Daily Stats
+# @desc Garmin daily stats, steps, calories, heart rate, etc...
+# @author labajo
+# @version 0.1
+# @display 52x16
+# @config  api_key    text   "Garmin API Key" default="" help="Paste here your Personal API Key"
+# @config  skipCycles number "Skip cycles"    default=0 min=0 max=20 help="0 = show every cycle. 3 = show once every 3 rotation cycles"
+# @config  mode       select "Page change"    default=knob options=knob,auto help="knob: turn the knob to switch pages. auto: pages change by themselves, the knob keeps brightness/volume" group="Pages"
+# @config  psec       number "Time per page"  default=6 min=2 max=60 unit=s help="Only in auto mode: how long each page is shown" group="Pages"
+# @config  steps      bool   "Steps page"     default=true help="Knob page: Step page" group="Pages"
+# @config  calor      bool   "Calories page"  default=true help="Knob page: Calories burnt" group="Pages"
+# @config  heart      bool   "HeartRate page" default=true help="Knob page: Heart rate" group="Pages"
+# @config  hold       number "After turning"  default=20 min=5 max=120 unit=s help="Knob mode: after the last turn the app stays this long, then the rotation moves on" group="Pages"
+
+import math
+
+class AwtrixGarmin
+  # Settings
+  var api_key, auto, psec, hold
+  
+  # Graphics and 16x16 frame buffer
+  var fb, L
+  
+  # Page control, timers, and transitions
+  var pages, pi, pp, ps, tp, ts, tid, atid
+
+  def init()
+    # 1. Read user configuration
+    self.api_key = store.get("api_key", "")
+    self.auto = store.get("mode", "knob") == "auto"
+    self.psec = int(store.get("psec", 6)) * 1000
+    self.hold = int(store.get("hold", 20))
+    
+    self.tid = nil
+    self.atid = nil
+
+    # 2. 16x16 frame buffer for icons
+    self.fb = []
+    for i : 0 .. 255 self.fb.push(0) end
+
+    # 3. Graphic layers dictionary
+    var tri = [".......11.......",
+               "......1221......",
+               "......1221......",
+               ".....122221.....",
+               ".....122221.....",
+               "....12222221....",
+               "....12222221....",
+               "...1222222221...",
+               "...1222222221...",
+               "..122222222221..",
+               "..122222222221..",
+               ".12222222222221.",
+               ".12222222222221.",
+               "1222222222222221",
+               "1333333333333331",
+               ".33333333333333."]
+    self.L = {
+      "tr": self.pix(tri, [0x4DB8FF, 0x0077C8, 0x00467A])
+    }
+
+    # 4. Build page order based on settings
+    # 0: Intro, 1: Steps, 2: Calories, 3: Heart Rate
+    self.pages = [0]
+    if store.get("steps", true) self.pages.push(1) end
+    if store.get("calor", true) self.pages.push(2) end
+    if store.get("heart", true) self.pages.push(3) end
+
+    self.pi = 0
+    self.pp = -1
+    self.ps = now_ms()
+    self.tp = 0
+    self.ts = -99999
+  end
+
+  # ---------- Graphic helpers ----------
+  def col(c, f)
+    if f <= 0 return 0 end
+    if f >= 1 return c end
+    return (int(((c >> 16) & 255) * f) << 16) | (int(((c >> 8) & 255) * f) << 8) | int((c & 255) * f)
+  end
+
+  def mix(a, b, f)
+    if f <= 0 return a end
+    if f >= 1 return b end
+    return (int(((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * f) << 16) |
+           (int(((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * f) << 8) |
+           int((a & 255) + ((b & 255) - (a & 255)) * f)
+  end
+
+  def ez(t)
+    t = clamp(t, 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+  end
+
+  def pix(rows, pal)
+    var C = []
+    var A = []
+    for r : rows
+      for i : 0 .. size(r) - 1
+        var k = r[i] >= "1" && r[i] <= "9" ? int(r[i]) - 1 : -1
+        C.push(k < 0 ? 0 : pal[k])
+        A.push(k < 0 ? 0 : 1.0)
+      end
+    end
+    return [0, 0, size(rows[0]), size(rows), C, A]
+  end
+
+  def pt(x, y, c, a)
+    if x < 0 || x > 15 || y < 0 || y > 15 || a <= 0.02 return end
+    var j = y * 16 + x
+    self.fb[j] = a >= 0.98 ? c : self.mix(self.fb[j], c, a)
+  end
+
+  def lay(n, dx, dy, a)
+    var L = self.L[n]
+    var C = L[4]
+    var A = L[5]
+    var x0 = L[0] + dx
+    var y0 = L[1] + dy
+    var i = 0
+    for y : y0 .. y0 + L[3] - 1
+      for x : x0 .. x0 + L[2] - 1
+        if A[i] > 0 self.pt(x, y, C[i], A[i] * a) end
+        i += 1
+      end
+    end
+  end
+
+  def out(ox, oy, f)
+    var fb = self.fb
+    for i : 0 .. 255
+      var c = fb[i]
+      if c pixel(i % 16 + ox, i / 16 + oy, f < 1 ? self.col(c, f) : c) end
+    end
+  end
+
+  # ---------- Animated Garmin triangle icon ----------
+  def ticon(t)
+    var fb = self.fb
+    for i : 0 .. 255 fb[i] = 0 end
+    var dy = math.sin(t * 3.0) > 0 ? 0 : 1
+    self.lay("tr", 0, dy, 1.0)
+
+    # Diagonal shine every 3 seconds
+    var sw = ((t % 3.0) * 14) - 4
+    for y : 0 .. 15
+      for x : 0 .. 15
+        var c = fb[y * 16 + x]
+        if c > 0
+          var d = (x + y) - sw
+          if d > -2.5 && d < 2.5
+            var f = 0.65 * (1.0 - (d < 0 ? -d : d) / 2.5)
+            fb[y * 16 + x] = self.mix(c, 0xFFFFFF, f)
+          end
+        end
+      end
+    end
+  end
+
+  # ---------- Lifecycle and page navigation ----------
+  def loop()
+    # Fetch Garmin API data here using self.api_key
+  end
+
+  def duration()
+    if !self.auto return self.psec end
+    # In auto mode, the intro stays for 2.5s and the remaining pages use psec
+    var d = 2500
+    if size(self.pages) > 1
+      d += (size(self.pages) - 1) * self.psec
+    end
+    return d
+  end
+
+  def anext()
+    self.atid = nil
+    if self.pi >= size(self.pages) - 1 return end
+    self.pp = self.pi
+    self.tp = self.ps
+    self.pi += 1
+    self.ps = now_ms()
+    self.ts = self.ps
+    if self.pi < size(self.pages) - 1
+      self.atid = timer.after(self.psec, / -> self.anext())
+    end
+  end
+
+  def on_show()
+    self.pi = 0
+    self.pp = -1
+    if self.atid != nil timer.cancel(self.atid) self.atid = nil end
+    # In auto mode, page 0 (intro) advances automatically after 2.5 seconds
+    if self.auto && size(self.pages) > 1
+      self.atid = timer.after(2500, / -> self.anext())
+    end
+    self.ps = now_ms()
+    self.ts = self.ps - 99999
+  end
+
+  def on_hide()
+    if self.atid != nil
+      timer.cancel(self.atid)
+      self.atid = nil
+    end
+    if self.tid != nil
+      timer.cancel(self.tid)
+      self.tid = nil
+      rotation.resume()
+    end
+  end
+
+  def on_knob(ev)
+    if self.auto || size(self.pages) < 2 || (ev != "left" && ev != "right") return false end
+    var p = clamp(self.pi + (ev == "right" ? 1 : -1), 0, size(self.pages) - 1)
+    if p != self.pi
+      self.pp = self.pi
+      self.tp = self.ps
+      self.pi = p
+      self.ps = now_ms()
+      self.ts = self.ps
+    end
+    rotation.pause()
+    if self.tid != nil timer.cancel(self.tid) end
+    self.tid = timer.after(self.hold * 1000, def ()
+      self.tid = nil
+      rotation.resume()
+      rotation.next()
+    end)
+    return true
+  end
+
+  # ---------- Placeholder views ----------
+  # 0: Intro screen
+  def mainView(oy, t)
+    self.ticon(t)
+    self.out(0, oy, clamp(t / 0.4, 0, 1))
+    var e = self.ez((t - 0.15) / 0.4)
+    text(19 + int((1 - e) * 34), 10 + oy, "GARMIN", 0xFFFFFF)
+  end
+
+  # 1: Steps
+  def sview(oy, t)
+    rect_fill(3, 3 + oy, 10, 10, 0x31DB8B) # Placeholder green icon
+    text(18, 6 + oy, "STEPS", 0x31DB8B)
+    text(18, 14 + oy, "8,432", 0xFFFFFF)
+  end
+
+  # 2: Calories
+  def cview(oy, t)
+    rect_fill(3, 3 + oy, 10, 10, 0xF87E27) # Placeholder orange icon
+    text(18, 6 + oy, "KCAL", 0xF87E27)
+    text(18, 14 + oy, "540", 0xFFFFFF)
+  end
+
+  # 3: Heart Rate
+  def hview(oy, t)
+    rect_fill(3, 3 + oy, 10, 10, 0xCF3927) # Placeholder red icon
+    text(18, 6 + oy, "BPM", 0xCF3927)
+    text(18, 14 + oy, "68", 0xFFFFFF)
+  end
+
+  def page(k, oy, t)
+    if oy <= -16 || oy >= 16 return end
+    if k == 0 self.mainView(oy, t)
+    elif k == 1 self.sview(oy, t)
+    elif k == 2 self.cview(oy, t)
+    elif k == 3 self.hview(oy, t) end
+  end
+
+  def draw()
+    clear()
+    font("small")
+    var now = now_ms()
+    
+    # Smooth vertical slide transition between pages
+    var e = self.ez((now - self.ts) / 500.0)
+    var cur = self.pages[self.pi]
+    if self.pp >= 0 && e < 1
+      var dn = self.pi > self.pp ? 1 : -1
+      var off = int((1 - e) * 16 + 0.5) * dn
+      self.page(self.pages[self.pp], off - 16 * dn, (now - self.tp) / 1000.0)
+      self.page(cur, off, (now - self.ps) / 1000.0)
+    else
+      self.page(cur, 0, (now - self.ps) / 1000.0)
+    end
+
+    # Page indicator dots on column 16
+    var np = size(self.pages)
+    if np > 1
+      for i : 0 .. np - 1
+        pixel(16, 8 - np + i * 2, i == self.pi ? 0xB4B4C0 : 0x2A2A34)
+      end
+    end
+  end
+end
+
+return AwtrixGarmin()
