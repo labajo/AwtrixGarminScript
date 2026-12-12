@@ -58,8 +58,198 @@ class AwtrixGarmin
                "1222222222222221",
                "1333333333333331",
                ".33333333333333."]
+
+    var heart_sm = ["................",
+                    "................",
+                    "...111....111...",
+                    "..12221..12221..",
+                    ".12222211222221.",
+                    ".12222222222221.",
+                    ".12222222222221.",
+                    "..122222222221..",
+                    "...1222222221...",
+                    "....12222221....",
+                    ".....122221.....",
+                    "......1221......",
+                    ".......33.......",
+                    "................",
+                    "................",
+                    "................"]
+
+    var heart_lg = ["................",
+                    "..1111....1111..",
+                    ".122221..122221.",
+                    "1222222112222221",
+                    "1222222222222221",
+                    "1222222222222221",
+                    "1222222222222221",
+                    ".12222222222221.",
+                    "..122222222221..",
+                    "...1222222221...",
+                    "....12222221....",
+                    ".....122221.....",
+                    "......1221......",
+                    ".......33.......",
+                    "................",
+                    "................"]
+
+        # Llama de fuego - 6 fotogramas fluidos (1 = amarillo nucleo, 2 = naranja, 3 = rojo)
+    var fire1 = ["......3.........",
+                 ".....33.........",
+                 ".....323....3...",
+                 "....3223...323..",
+                 "...322223..323..",
+                 "..322112233223..",
+                 "..321111222223..",
+                 ".32211111222223.",
+                 ".32111111122223.",
+                 ".32111111112223.",
+                 ".32211111122223.",
+                 "..322111122223..",
+                 "..332222222233..",
+                 "...3322222233...",
+                 "....33333333....",
+                 "................"]
+
+    var fire2 = [".......3........",
+                 "......33........",
+                 "......323.......",
+                 ".....3223...3...",
+                 "....322223.33...",
+                 "...3221122323...",
+                 "..32211112223...",
+                 ".32211111222223.",
+                 ".32111111122223.",
+                 ".32111111112223.",
+                 ".32211111122223.",
+                 "..322111122223..",
+                 "..332222222233..",
+                 "...3322222233...",
+                 "....33333333....",
+                 "................"]
+
+    var fire3 = [".......3........",
+                 "......323.......",
+                 "......323.......",
+                 ".....32223..3...",
+                 "....3221223.....",
+                 "...322112223....",
+                 "..32211112223...",
+                 ".3221111122223..",
+                 ".32111111122223.",
+                 ".32111111112223.",
+                 ".32211111122223.",
+                 "..322111122223..",
+                 "..332222222233..",
+                 "...3322222233...",
+                 "....33333333....",
+                 "................"]
+
+    var fire4 = ["........3.......",
+                 ".......323...3..",
+                 ".......323......",
+                 ".....3.3223.....",
+                 "....32322223....",
+                 "...3223221123...",
+                 "..322222111123..",
+                 ".32222211111223.",
+                 ".32222111111123.",
+                 ".32221111111123.",
+                 ".32222111111223.",
+                 "..322211112223..",
+                 "..332222222233..",
+                 "...3322222233...",
+                 "....33333333....",
+                 "................"]
+
+    var fire5 = [".........3......",
+                 "........33......",
+                 "....3...323.....",
+                 "...323..3223....",
+                 "...323.322223...",
+                 "...32232211223..",
+                 "...32222111123..",
+                 "..3222211111223.",
+                 "..3222111111123.",
+                 "..3221111111123.",
+                 "..3222111111223.",
+                 "...32221111223..",
+                 "...33222222233..",
+                 "....332222333...",
+                 ".....333333.....",
+                 "................"]
+
+    var fire6 = ["........3.......",
+                 ".......33.......",
+                 "...3...323......",
+                 "..33..3223......",
+                 ".....322223.....",
+                 "....32211223....",
+                 "...3221111223...",
+                 "..322111112223..",
+                 ".32211111112223.",
+                 ".32111111112223.",
+                 ".32211111122223.",
+                 "..322111122223..",
+                 "..332222222233..",
+                 "...3322222233...",
+                 "....33333333....",
+                 "................"]
+
+    var foot_l = ["................",
+                  "..111...........",
+                  ".12221..........",
+                  ".12221..........",
+                  ".12221..........",
+                  "..121...........",
+                  "................",
+                  "..111...........",
+                  "..131...........",
+                  "................",
+                  "................",
+                  "................",
+                  "................",
+                  "................",
+                  "................",
+                  "................"]
+
+    # Huella derecha (abajo-derecha)
+    var foot_r = ["................",
+                  "................",
+                  "................",
+                  "................",
+                  "................",
+                  "................",
+                  "..........111...",
+                  ".........12221..",
+                  ".........12221..",
+                  ".........12221..",
+                  "..........121...",
+                  "................",
+                  "..........111...",
+                  "..........131...",
+                  "................",
+                  "................"]
+
+
+    var g_pal = [0x4DB8FF, 0x0077C8, 0x00467A]             
+    var h_pal = [0xFF2A2A, 0xCC0000, 0x660000]
+    var f_pal = [0xFFE63B, 0xFF6A00, 0xCC1B00]
+    var s_pal = [0xFFFFFF, 0xD8E2EC, 0x7A869A]
+    
+
     self.L = {
-      "tr": self.pix(tri, [0x4DB8FF, 0x0077C8, 0x00467A])
+      "tr": self.pix(tri, g_pal),
+      "hr": self.pix(heart_sm, h_pal),
+      "hr_big": self.pix(heart_lg, h_pal),
+      "f1": self.pix(fire1, f_pal),
+      "f2": self.pix(fire2, f_pal),
+      "f3": self.pix(fire3, f_pal),
+      "f4": self.pix(fire4, f_pal),
+      "f5": self.pix(fire5, f_pal),
+      "f6": self.pix(fire6, f_pal),
+      "fl": self.pix(foot_l, s_pal),
+      "fr": self.pix(foot_r, s_pal)
     }
 
     # 4. Build page order based on settings
@@ -138,14 +328,10 @@ class AwtrixGarmin
     end
   end
 
-  # ---------- Animated Garmin triangle icon ----------
-  def ticon(t)
+  # ---------- Animated Garmin icon ----------
+  # Re-usable diagonal bright
+  def shine(t)
     var fb = self.fb
-    for i : 0 .. 255 fb[i] = 0 end
-    var dy = math.sin(t * 3.0) > 0 ? 0 : 1
-    self.lay("tr", 0, dy, 1.0)
-
-    # Diagonal shine every 3 seconds
     var sw = ((t % 3.0) * 14) - 4
     for y : 0 .. 15
       for x : 0 .. 15
@@ -160,6 +346,75 @@ class AwtrixGarmin
       end
     end
   end
+
+  # Triangulo de Garmin
+  def ticon(t)
+    var fb = self.fb
+    for i : 0 .. 255 fb[i] = 0 end
+    var dy = math.sin(t * 3.0) > 0 ? 0 : 1
+    self.lay("tr", 0, dy, 1.0)
+    self.shine(t)
+  end
+
+  # Corazon latiendo con brillo
+  def hicon(t)
+    var fb = self.fb
+    for i : 0 .. 255 fb[i] = 0 end
+
+    var beat = t % 1.0
+    var is_big = (beat < 0.12) || (beat > 0.22 && beat < 0.34)
+    
+    self.lay(is_big ? "hr_big" : "hr", 0, 0, 1.0)
+    self.shine(t)
+  end
+
+  # ---------- Animated Fire icon (6 frames) ----------
+  def ficon(t)
+    var fb = self.fb
+    for i : 0 .. 255 fb[i] = 0 end
+
+    var frames = ["f1", "f2", "f3", "f4", "f5", "f6"]
+    var idx = int(t / 0.12) % 6
+    self.lay(frames[idx], 0, 0, 1.0)
+  end
+
+  # ---------- Animated Steps icon (walking forward cycle) ----------
+  def sicon(t)
+    var fb = self.fb
+    for i : 0 .. 255 fb[i] = 0 end
+
+    # Ciclo continuo de caminata (1.6 segundos por zancada completa)
+    var speed = 0.65
+    var p_left = (t * speed) % 1.0          # Progreso del pie izquierdo (0.0 a 1.0)
+    var p_right = (t * speed + 0.5) % 1.0   # Progreso del pie derecho (desfasado medio ciclo)
+
+    # 1. Pie izquierdo avanzando hacia arriba
+    var yl = int(4 - p_left * 7)            # Sube progresivamente desde y=+4 hasta y=-3
+    var al = 0.0
+    if p_left < 0.25
+      al = p_left / 0.25                    # Fundido suave al apoyar el pie
+    elif p_left < 0.70
+      al = 1.0                              # Apoyo firme (brillo maximo)
+    else
+      al = 1.0 - (p_left - 0.70) / 0.30     # Se desvanece suavemente al quedar atras
+    end
+
+    # 2. Pie derecho avanzando hacia arriba
+    var yr = int(3 - p_right * 7)           # Sube progresivamente desde y=+3 hasta y=-4
+    var ar = 0.0
+    if p_right < 0.25
+      ar = p_right / 0.25
+    elif p_right < 0.70
+      ar = 1.0
+    else
+      ar = 1.0 - (p_right - 0.70) / 0.30
+    end
+
+    # Dibujamos ambas huellas con su desplazamiento vertical y transparencia
+    if al > 0.05 self.lay("fl", 0, yl, al) end
+    if ar > 0.05 self.lay("fr", 0, yr, ar) end
+  end
+
 
   # ---------- Lifecycle and page navigation ----------
   def loop()
@@ -257,21 +512,24 @@ class AwtrixGarmin
 
   # 1: Steps
   def sview(oy, t)
-    rect_fill(3, 3 + oy, 10, 10, 0x31DB8B) # Placeholder green icon
-    text(18, 6 + oy, "STEPS", 0x31DB8B)
+    self.sicon(t)
+    self.out(0, oy, clamp(t / 0.4, 0, 1))
+    text(18, 6 + oy, "STEPS", 0xA8C8FF)
     text(18, 14 + oy, "8,432", 0xFFFFFF)
   end
 
   # 2: Calories
   def cview(oy, t)
-    rect_fill(3, 3 + oy, 10, 10, 0xF87E27) # Placeholder orange icon
+    self.ficon(t)
+    self.out(0, oy, clamp(t / 0.4, 0, 1))
     text(18, 6 + oy, "KCAL", 0xF87E27)
     text(18, 14 + oy, "540", 0xFFFFFF)
   end
 
   # 3: Heart Rate
   def hview(oy, t)
-    rect_fill(3, 3 + oy, 10, 10, 0xCF3927) # Placeholder red icon
+    self.hicon(t)
+    self.out(0, oy, clamp(t / 0.4, 0, 1))
     text(18, 6 + oy, "BPM", 0xCF3927)
     text(18, 14 + oy, "68", 0xFFFFFF)
   end
