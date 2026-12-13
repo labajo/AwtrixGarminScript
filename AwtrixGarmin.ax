@@ -304,8 +304,8 @@ class AwtrixGarmin
 
   def set_error(msg)
     self.err_msg = msg
-    self.pages.clear()    # Vacia todos los elementos de la lista (equivalente a removeAll)
-    self.pages.push(0)    # Añade la vista de error
+    self.pages.clear()    # Clear all elements from the list
+    self.pages.push(0)    # Add the error view
     self.pi = 0
     self.pp = -1
   end
@@ -432,24 +432,24 @@ class AwtrixGarmin
     var fb = self.fb
     for i : 0 .. 255 fb[i] = 0 end
 
-    # Ciclo continuo de caminata (1.6 segundos por zancada completa)
+    # Continuous walking cycle (~1.5s per full stride)
     var speed = 0.65
-    var p_left = (t * speed) % 1.0          # Progreso del pie izquierdo (0.0 a 1.0)
-    var p_right = (t * speed + 0.5) % 1.0   # Progreso del pie derecho (desfasado medio ciclo)
+    var p_left = (t * speed) % 1.0          # Left foot progress (0.0 to 1.0)
+    var p_right = (t * speed + 0.5) % 1.0   # Right foot progress (offset by half cycle)
 
-    # 1. Pie izquierdo avanzando hacia arriba
-    var yl = int(4 - p_left * 7)            # Sube progresivamente desde y=+4 hasta y=-3
+    # 1. Left foot stepping forward
+    var yl = int(4 - p_left * 7)            # Moves up progressively from y=+4 to y=-3
     var al = 0.0
     if p_left < 0.25
-      al = p_left / 0.25                    # Fundido suave al apoyar el pie
+      al = p_left / 0.25                    # Smooth fade-in when stepping down
     elif p_left < 0.70
-      al = 1.0                              # Apoyo firme (brillo maximo)
+      al = 1.0                              # Firm step (full brightness)
     else
-      al = 1.0 - (p_left - 0.70) / 0.30     # Se desvanece suavemente al quedar atras
+      al = 1.0 - (p_left - 0.70) / 0.30     # Smooth fade-out as it trails behind
     end
 
-    # 2. Pie derecho avanzando hacia arriba
-    var yr = int(3 - p_right * 7)           # Sube progresivamente desde y=+3 hasta y=-4
+    # 2. Right foot stepping forward
+    var yr = int(3 - p_right * 7)           # Moves up progressively from y=+3 to y=-4
     var ar = 0.0
     if p_right < 0.25
       ar = p_right / 0.25
@@ -459,7 +459,7 @@ class AwtrixGarmin
       ar = 1.0 - (p_right - 0.70) / 0.30
     end
 
-    # Dibujamos ambas huellas con su desplazamiento vertical y transparencia
+    # Draw both footprints with their vertical offset and alpha
     if al > 0.05 self.lay("fl", 0, yl, al) end
     if ar > 0.05 self.lay("fr", 0, yr, ar) end
   end
@@ -477,7 +477,7 @@ class AwtrixGarmin
     var tok = string.split(body, "\n")[0]
     tok = string.replace(tok, "\r", "")
     tok = string.replace(tok, " ", "")
-    tok = string.replace(tok, "\"", "") # Por si viene entre comillas
+    tok = string.replace(tok, "\"", "") # Strip quotes if present
 
     if tok == ""
       self.err_msg = "Empty token received"
@@ -507,7 +507,7 @@ class AwtrixGarmin
 
     if status == 401
       self.access_token = nil
-      self.ticks = 5 # Reintenta en 5 segundos
+      self.ticks = 10 # Retry in 10 seconds
       return
     end
 
@@ -632,7 +632,7 @@ class AwtrixGarmin
     self.pi = 0
     self.pp = -1
     if self.atid != nil timer.cancel(self.atid) self.atid = nil end
-    # En modo auto, pasa de pagina cada psec (solo si no hay un error bloqueando)
+    # In auto mode, advance pages every psec (only if not blocked by an error)
     if self.err_msg == nil && self.auto && size(self.pages) > 1
       self.atid = timer.after(self.psec, / -> self.anext())
     end
