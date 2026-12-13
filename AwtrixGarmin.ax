@@ -3,22 +3,23 @@
 # @author labajo
 # @version 0.1
 # @display 52x16
-# @config  api_key    text   "Garmin API Key" default="" help="Paste here your Personal API Key"
-# @config  skipCycles number "Skip cycles"    default=0 min=0 max=20 help="0 = show every cycle. 3 = show once every 3 rotation cycles"
-# @config  mode       select "Page change"    default=knob options=knob,auto help="knob: turn the knob to switch pages. auto: pages change by themselves, the knob keeps brightness/volume" group="Pages"
-# @config  psec       number "Time per page"  default=6 min=2 max=60 unit=s help="Only in auto mode: how long each page is shown" group="Pages"
-# @config  steps      bool   "Steps page"     default=true help="Knob page: Step page" group="Pages"
-# @config  calor      bool   "Calories page"  default=true help="Knob page: Calories burnt" group="Pages"
-# @config  heart      bool   "HeartRate page" default=true help="Knob page: Heart rate" group="Pages"
-# @config  hold       number "After turning"  default=20 min=5 max=120 unit=s help="Knob mode: after the last turn the app stays this long, then the rotation moves on" group="Pages"
+# @config  api_key    text   "Garmin API Key"      default="" help="Paste here your Personal API Key"
+# @config  skipCycles number "Skip cycles"         default=0 min=0 max=20 help="0 = show every cycle. 3 = show once every 3 rotation cycles"
+# @config  k_sep      select "Thousands separator" default=comma options=comma,dot,space,none help="Character used to separate thousands (comma: 1,000 | dot: 1.000 | space: 1 000 | none: 1000)"
+# @config  mode       select "Page change"         default=knob options=knob,auto help="knob: turn the knob to switch pages. auto: pages change by themselves, the knob keeps brightness/volume" group="Pages"
+# @config  psec       number "Time per page"       default=6 min=2 max=60 unit=s help="Only in auto mode: how long each page is shown" group="Pages"
+# @config  steps      bool   "Steps page"          default=true help="Knob page: Step page" group="Pages"
+# @config  calor      bool   "Calories page"       default=true help="Knob page: Calories burnt" group="Pages"
+# @config  heart      bool   "HeartRate page"      default=true help="Knob page: Heart rate" group="Pages"
+# @config  hold       number "After turning"       default=20 min=5 max=120 unit=s help="Knob mode: after the last turn the app stays this long, then the rotation moves on" group="Pages"
 
 import json
 import math
 import string
 
-class AwtrixGarmin
+class GarminDailyStats
   # Settings
-  var api_key, auto, psec, hold, skip_cycles
+  var api_key, auto, psec, hold, skip_cycles, k_sep
   
   # Graphics and 16x16 frame buffer
   var fb, L
@@ -45,6 +46,10 @@ class AwtrixGarmin
     self.psec = int(store.get("psec", 6)) * 1000
     self.hold = int(store.get("hold", 20))
     self.skip_cycles = int(store.get("skipCycles", 0))
+    
+    var sep_mode = store.get("k_sep", "comma")
+    var sep_map = {"comma": ",", "dot": ".", "space": " ", "none": ""}
+    self.k_sep = sep_map.find(sep_mode, ",")
     
     self.need_data_sync = false
     self.busy = false
@@ -785,7 +790,7 @@ class AwtrixGarmin
     if n == nil return "--" end
     var s = str(n)
     if size(s) <= 3 return s end
-    return s[0 .. size(s) - 4] + "." + s[size(s) - 3 ..]
+    return s[0 .. size(s) - 4] + self.k_sep + s[size(s) - 3 ..]
   end
 
   def page(k, oy, t)
@@ -823,4 +828,4 @@ class AwtrixGarmin
   end
 end
 
-return AwtrixGarmin()
+return GarminDailyStats()
