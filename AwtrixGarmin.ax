@@ -109,7 +109,7 @@ class AwtrixGarmin
                     "................",
                     "................"]
 
-        # Llama de fuego - 6 fotogramas fluidos (1 = amarillo nucleo, 2 = naranja, 3 = rojo)
+    # Fire Icon
     var fire1 = ["......3.........",
                  ".....33.........",
                  ".....323....3...",
@@ -373,8 +373,13 @@ class AwtrixGarmin
   end
 
   # ---------- Animated Garmin icon ----------
-  # Re-usable diagonal bright
+  # Re-usable diagonal shine with default opacity (op: 0.65)
   def shine(t)
+    self.shinec(t, 0.65)
+  end
+    # Re-usable diagonal shine with adjustable opacity (op: 0.0 to 1.0)
+  def shinec(t, op)
+    if op == nil op = 0.65 end
     var fb = self.fb
     var sw = ((t % 3.0) * 14) - 4
     for y : 0 .. 15
@@ -383,7 +388,7 @@ class AwtrixGarmin
         if c > 0
           var d = (x + y) - sw
           if d > -2.5 && d < 2.5
-            var f = 0.65 * (1.0 - (d < 0 ? -d : d) / 2.5)
+            var f = op * (1.0 - (d < 0 ? -d : d) / 2.5)
             fb[y * 16 + x] = self.mix(c, 0xFFFFFF, f)
           end
         end
@@ -408,7 +413,7 @@ class AwtrixGarmin
     var is_big = (beat < 0.12) || (beat > 0.22 && beat < 0.34)
     
     self.lay(is_big ? "hr_big" : "hr", 0, 0, 1.0)
-    self.shine(t)
+    self.shinec(t, 0.45)
   end
 
   # ---------- Animated Fire icon (6 frames) ----------
@@ -419,6 +424,7 @@ class AwtrixGarmin
     var frames = ["f1", "f2", "f3", "f4", "f5", "f6"]
     var idx = int(t / 0.12) % 6
     self.lay(frames[idx], 0, 0, 1.0)
+    self.shinec(t, 0.3)
   end
 
   # ---------- Animated Steps icon (walking forward cycle) ----------
