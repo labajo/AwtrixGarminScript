@@ -24,7 +24,7 @@ class AwtrixGarmin
   var fb, L
   
   # Page control, timers, and transitions
-  var pages, pi, pp, ps, tp, ts, tid, atid, cycle_count
+  var pages, no_pages, pi, pp, ps, tp, ts, tid, atid, cycle_count
 
   # Error messages
   var err_msg
@@ -34,6 +34,9 @@ class AwtrixGarmin
   var access_token
   var val_steps, val_kcal, val_hr_min, val_hr_max
 
+  # Loop control
+  var busy, ticks
+
   def init()
     # 1. Read user configuration
     self.api_key = store.get("api_key", "")
@@ -42,6 +45,9 @@ class AwtrixGarmin
     self.hold = int(store.get("hold", 20))
     self.skip_cycles = int(store.get("skipCycles", 0))
     
+    self.busy = false
+    self.ticks = 0
+
     self.tid = nil
     self.atid = nil
     # Initialized to skip_cycles so the app shows up immediately on the first cycle after boot
@@ -261,18 +267,12 @@ class AwtrixGarmin
       "fr": self.pix(foot_r, s_pal)
     }
 
+    self.err_msg = nil
     # 4. Build page order based on settings
     # 0: Intro, 1: Steps, 2: Calories, 3: Heart Rate
     self.pages = []
-    self.err_msg = nil
-    if store.get("steps", true) self.pages.push(1) end
-    if store.get("calor", true) self.pages.push(2) end
-    if store.get("heart", true) self.pages.push(3) end
 
-    if size(self.pages) == 0
-      self.err_msg = "All pages are disabled"
-      self.set_error(self.err_msg)
-    end
+    self.build_pages()
 
     if self.api_key == ""
       self.err_msg = "No Api Key Configured"
@@ -284,6 +284,22 @@ class AwtrixGarmin
     self.ps = now_ms()
     self.tp = 0
     self.ts = -99999
+  end
+
+  def build_pages()
+    self.pages.clear()
+    if store.get("steps", true) self.pages.push(1) end
+    if store.get("calor", true) self.pages.push(2) end
+    if store.get("heart", true) self.pages.push(3) end
+
+    if size(self.pages) == 0
+      self.no_pages = true
+      self.set_error("All pages are disabled")
+    else
+      self.no_pages = false
+      self.pi = 0
+      self.pp = -1
+    end
   end
 
   def set_error(msg)
@@ -446,6 +462,7 @@ class AwtrixGarmin
   # ---------- Network integration--------------------
 
   def on_token(body, status)
+    self.busy = false
     if body == nil || status != 200
       self.err_msg = "Cannot get an access token"
       return
@@ -457,11 +474,12 @@ class AwtrixGarmin
     tok = string.replace(tok, "\"", "") # Por si viene entre comillas
 
     if tok == ""
-      self.err_msg("Empty token received")
+      self.err_msg = "Empty token received"
       return
     end
 
     self.access_token = tok
+    self.fetch_garmin_daily_summaries()
   end
   
   def fetch_garmin_access_token()
@@ -470,37 +488,48 @@ class AwtrixGarmin
       return
     end
 
+    self.busy = true
     http.post("https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token",
       "",
       / body, status -> self.on_token(body, status),
-      {"headers": {"Authorization": f"ApiKey {self.api_key}"}}
+      {"headers": {"Authorization": "ApiKey " + self.api_key }}
     )
   end
 
   def on_daily_summaries(body, status)
+    self.busy = false
+
+    if status == 401
+      self.access_token = nil
+      self.ticks = 5 # Reintenta en 5 segundos
+      return
+    end
+
     if body == nil || status != 200
       self.err_msg = "Cannot get daily data"
       return
     end
-    var data = json.load(body)
-    if !isinstance(data, map) || !parsed.contains("data")
+    var parsed = json.load(body)
+    if !isinstance(parsed, map) || !parsed.contains("data")
       self.err_msg = "Malformed daily data"
       return 
     end
 
-    var list = parsed["data"]
-    if !isinstance(list, list) || size(list) == 0
+    var data_list = parsed["data"]
+    if !isinstance(data_list, list) || size(data_list) == 0
       self.err_msg = "Empty daily data"
       return
     end
 
-    var d = list[0]
-    self.set_steps(d)
-    self.set_calories(d)
-    self.set_heart_rates(d)
+    var data = data_list[0]
+    self.set_steps(data)
+    self.set_calories(data)
+    self.set_heart_rates(data)
 
-    # Clear any previous error if everything succeeded
-    self.err_msg = nil
+    if self.err_msg != nil
+      self.err_msg = nil
+      self.build_pages()
+    end
    
   end
 
@@ -535,32 +564,43 @@ class AwtrixGarmin
   end
 
   def fetch_garmin_daily_summaries()
-    if self.access_token == ""
+    if self.access_token == nil || self.access_token == ""
       self.err_msg = "No Access Token found"
       return
     end
-
+    self.busy = true
     var today = string.format("%04d-%02d-%02d", year(), month(), day())
     var url = "https://personal.connectapi.garmin.com/usersummary-service/v2/dailysummaries" +
               "?startDate=" + today + "&endDate=" + today
 
     http.get(url,
       / body, status -> self.on_daily_summaries(body, status),
-      {"headers": {"Authorization": f"Bearer {self.access_token}"}}
+      {"headers": {"Authorization": "Bearer " + self.access_token}}
     )
   end
 
-  def fmt_num(n)
-    if n == nil return "--" end
-    var s = str(n)
-    if size(s) <= 3 return s end
-    return s[0 .. size(s) - 4] + "." + s[size(s) - 3 ..]
-  end
-
-
   # ---------- Lifecycle and page navigation ----------
   def loop()
-    # Fetch Garmin API data here using self.api_key (runs in background even during skipped cycles)
+    if self.err_msg != nil
+      if size(self.pages) != 1 || self.pages[0] != 0
+        self.set_error(self.err_msg)
+      end
+    end
+
+    if year() < 2024 || self.busy || self.api_key == "" || self.no_pages
+      return
+    end
+
+    if self.ticks <= 0
+      self.ticks = 180 * 60
+      if self.access_token == nil || self.access_token == ""
+        self.fetch_garmin_access_token()
+      else
+        self.fetch_garmin_daily_summaries()
+      end
+    end
+    self.ticks -= 1
+
   end
 
   # AWTRIX NG calls this before opening the app; returning false skips it cleanly with zero black screen
@@ -626,6 +666,12 @@ class AwtrixGarmin
     return true
   end
 
+  def on_button(btn)
+    if btn == "select"
+      self.ticks = 0
+    end
+  end
+
   def anext()
     self.atid = nil
     if self.pi >= size(self.pages) - 1 return end
@@ -676,7 +722,7 @@ class AwtrixGarmin
     self.ficon(t)
     self.out(0, oy, clamp(t / 0.4, 0, 1))
     text(18, 6 + oy, "KCAL", 0xF87E27)
-    text(18, 14 + oy, self.val_kcal != nil ? str(self.val_kcal) : "--", 0xFFFFFF)
+    text(18, 14 + oy, self.fmt_num(self.val_kcal), 0xFFFFFF)
   end
 
   # 3: Heart Rate
@@ -689,7 +735,14 @@ class AwtrixGarmin
 
     # Column 2: Max (x = 36)
     text(36, 6 + oy, "MAX", 0xCF3927)
-    text(36, 14 + oy, self.val_hr_max != nil ? str(self.val_hr_max), 0xFFFFFF)
+    text(36, 14 + oy, self.val_hr_max != nil ? str(self.val_hr_max) : "--", 0xFFFFFF)
+  end
+
+  def fmt_num(n)
+    if n == nil return "--" end
+    var s = str(n)
+    if size(s) <= 3 return s end
+    return s[0 .. size(s) - 4] + "." + s[size(s) - 3 ..]
   end
 
   def page(k, oy, t)
